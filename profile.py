@@ -1,15 +1,16 @@
-"""xCookie DSR benchmark: 3-node L2 DSR topology on CloudLab.
+"""xCookie DSR benchmark: 4-node L2 DSR topology on CloudLab.
 
 Topology (shared L2 LAN):
-  [client]  (10.10.1.10)  ---SYN/ACK--->  [edge] (10.10.1.2, VIP 10.10.1.100)
-     ^                                        |  (L2 DSR: MAC rewrite)
-     |                                        v
+  [client]   (10.10.1.10)  ---benign--->  [edge] (10.10.1.2, VIP 10.10.1.100)
+  [attacker] (10.10.1.11)  ---flood---->     |  (L2 DSR: MAC rewrite)
+     ^                                       v
      +------- direct DSR return --------  [server] (10.10.1.3 + VIP on lo)
 
 Roles:
-  - client: benign traffic (wrk, wrk2, curl) + SYN flood generator (hping3)
-  - edge:   xCookie XDP edge filter (HalfSipHash SYN cookies + L2 DSR forward)
-  - server: protected backend (Nginx + xCookie XDP/TC sk_storage)
+  - client:   isolated benign traffic (wrk, curl)
+  - attacker: isolated SYN flood generator (AF_XDP / sendmmsg / hping3)
+  - edge:     xCookie XDP edge filter (HalfSipHash SYN cookies + L2 DSR forward)
+  - server:   protected backend (Nginx + xCookie XDP/TC sk_storage / zero-write)
 """
 
 import geni.portal as portal
@@ -24,9 +25,12 @@ pc.defineParameter("edgeType", "Edge Filter hardware type",
 pc.defineParameter("serverType", "Backend Server hardware type",
                    portal.ParameterType.NODETYPE, "",
                    longDescription="Hardware type for protected backend server.")
-pc.defineParameter("clientType", "Client / Attacker hardware type",
+pc.defineParameter("clientType", "Benign Client hardware type",
                    portal.ParameterType.NODETYPE, "",
-                   longDescription="Hardware type for load and SYN-flood generator.")
+                   longDescription="Hardware type for benign traffic generator (wrk).")
+pc.defineParameter("attackerType", "Attacker hardware type",
+                   portal.ParameterType.NODETYPE, "",
+                   longDescription="Hardware type for SYN-flood generator (leave empty for any).")
 pc.defineParameter("linkSpeed", "Link speed (Kbps)",
                    portal.ParameterType.INTEGER, 0,
                    longDescription="0 = auto/unconstrained line rate; e.g. 100000000 for 100G.")
@@ -56,15 +60,17 @@ def make_node(name, hw_type, ip, role):
     return iface
 
 
-iface_client = make_node("client", params.clientType, "10.10.1.10", "client")
-iface_edge   = make_node("edge",   params.edgeType,   "10.10.1.2",  "edge")
-iface_server = make_node("server", params.serverType, "10.10.1.3",  "server")
+iface_client   = make_node("client",   params.clientType,   "10.10.1.10", "client")
+iface_attacker = make_node("attacker", params.attackerType, "10.10.1.11", "attacker")
+iface_edge     = make_node("edge",     params.edgeType,     "10.10.1.2",  "edge")
+iface_server   = make_node("server",   params.serverType,   "10.10.1.3",  "server")
 
 lan = request.LAN("dsr_lan")
 if params.linkSpeed > 0:
     lan.bandwidth = int(params.linkSpeed)
 lan.setNoBandwidthShaping()
 lan.addInterface(iface_client)
+lan.addInterface(iface_attacker)
 lan.addInterface(iface_edge)
 lan.addInterface(iface_server)
 if params.sameSwitch:

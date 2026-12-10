@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-ROLE="${1:?client, edge, or server}"
+ROLE="${1:?client, attacker, edge, or server}"
 VIP="10.10.1.100"
 STATE=/local/setup-state
 LOGDIR=/local/logs
@@ -31,7 +31,7 @@ fi
 if ! has packages; then
     ${APT} update
     ${APT} install build-essential git clang llvm libelf-dev zlib1g-dev \
-        libbpf-dev libssl-dev pkg-config dwarves \
+        libbpf-dev libxdp-dev libssl-dev pkg-config dwarves \
         "linux-headers-$(uname -r)" "linux-tools-$(uname -r)" linux-tools-common \
         ethtool iproute2 tmux curl jq hping3 nginx python3
     done_ packages
