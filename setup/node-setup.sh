@@ -46,6 +46,7 @@ fi
 if [ "${ROLE}" = "server" ] && ! has dsr_vip; then
     sysctl -w net.ipv4.conf.all.arp_ignore=1
     sysctl -w net.ipv4.conf.all.arp_announce=2
+    sysctl -w net.ipv4.tcp_syncookies=1
     ip addr add "${VIP}/32" dev lo 2>/dev/null || true
     systemctl enable --now nginx || true
     done_ dsr_vip

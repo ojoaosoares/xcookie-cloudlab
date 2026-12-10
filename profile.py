@@ -10,7 +10,7 @@ Roles:
   - client:   isolated benign traffic (wrk, curl)
   - attacker: isolated SYN flood generator (AF_XDP / sendmmsg / hping3)
   - edge:     xCookie XDP edge filter (HalfSipHash SYN cookies + L2 DSR forward)
-  - server:   protected backend (Nginx + xCookie XDP/TC sk_storage / zero-write)
+  - server:   protected backend (Nginx + xCookie XDP/TC sk_storage / zero-write / reqsk)
 """
 
 import geni.portal as portal
