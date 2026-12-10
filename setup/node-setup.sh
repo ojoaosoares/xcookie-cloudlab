@@ -1,0 +1,55 @@
+#!/bin/bash
+set -euo pipefail
+
+ROLE="${1:?client, edge, or server}"
+VIP="10.10.1.100"
+STATE=/local/setup-state
+LOGDIR=/local/logs
+
+mkdir -p "${STATE}" "${LOGDIR}"
+exec >>"${LOGDIR}/setup.log" 2>&1
+echo "=== $(date -Is) node-setup ${ROLE} (kernel $(uname -r)) ==="
+
+export DEBIAN_FRONTEND=noninteractive
+APT="apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
+
+done_() { touch "${STATE}/$1"; echo "--- stage $1 done"; }
+has() { [ -e "${STATE}/$1" ]; }
+
+if ! has kernel; then
+    if [ "$(uname -r | cut -d. -f1)" -lt 7 ]; then
+        ${APT} update
+        ${APT} install linux-generic-hwe-24.04
+        touch "${STATE}/kernel-installed"
+        sync
+        reboot
+        exit 0
+    fi
+    done_ kernel
+fi
+
+if ! has packages; then
+    ${APT} update
+    ${APT} install build-essential git clang llvm libelf-dev zlib1g-dev \
+        libbpf-dev libssl-dev pkg-config dwarves \
+        "linux-headers-$(uname -r)" "linux-tools-$(uname -r)" linux-tools-common \
+        ethtool iproute2 tmux curl jq hping3 nginx python3
+    done_ packages
+fi
+
+if [ "${ROLE}" = "client" ] && ! has wrk; then
+    git clone --depth 1 https://github.com/wg/wrk.git /tmp/wrk && \
+        make -C /tmp/wrk -j"$(nproc)" && cp /tmp/wrk/wrk /usr/local/bin/wrk
+    done_ wrk
+fi
+
+if [ "${ROLE}" = "server" ] && ! has dsr_vip; then
+    sysctl -w net.ipv4.conf.all.arp_ignore=1
+    sysctl -w net.ipv4.conf.all.arp_announce=2
+    ip addr add "${VIP}/32" dev lo 2>/dev/null || true
+    systemctl enable --now nginx || true
+    done_ dsr_vip
+fi
+
+done_ done
+echo "=== $(date -Is) node-setup ${ROLE} finished ==="
