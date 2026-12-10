@@ -64,6 +64,13 @@ if [ "${ROLE}" = "server" ]; then
     sysctl -w net.ipv4.tcp_syncookies=1
     ip addr add "${VIP}/32" dev lo 2>/dev/null || true
     systemctl enable --now nginx || true
+    # kmod for reqsk --reuse-tw; needs pahole + the xCookie tree (skipped if absent).
+    bash /local/repository/setup/server-kmod.sh || echo "server-kmod failed (non-fatal)"
+fi
+
+# The edge never answers ARP for the VIP: pin it on the traffic generators.
+if [ "${ROLE}" = "client" ] || [ "${ROLE}" = "attacker" ]; then
+    nohup bash /local/repository/setup/arp-vip.sh >>"${LOGDIR}/arp-vip.log" 2>&1 &
 fi
 
 done_ done
