@@ -37,6 +37,20 @@ if ! has packages; then
     done_ packages
 fi
 
+if [ "${ROLE}" = "server" ] && ! has pahole; then
+    # Ubuntu 24.04 ships pahole 1.25; module BTF for kernel 7.x needs >= 1.27.
+    ${APT} install cmake libdw-dev
+    rm -rf /tmp/dwarves
+    git clone --depth 1 --branch v1.30 https://git.kernel.org/pub/scm/devel/pahole/pahole.git /tmp/dwarves
+    git -C /tmp/dwarves submodule update --init --depth 1
+    mkdir -p /tmp/dwarves/build
+    (cd /tmp/dwarves/build && cmake -DCMAKE_INSTALL_PREFIX=/usr/local -D__LIB=lib .. && \
+        make -j"$(nproc)" && make install)
+    echo /usr/local/lib > /etc/ld.so.conf.d/local.conf
+    ldconfig
+    done_ pahole
+fi
+
 if [ "${ROLE}" = "client" ] && ! has wrk; then
     git clone --depth 1 https://github.com/wg/wrk.git /tmp/wrk && \
         make -C /tmp/wrk -j"$(nproc)" && cp /tmp/wrk/wrk /usr/local/bin/wrk
