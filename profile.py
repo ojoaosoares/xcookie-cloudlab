@@ -25,6 +25,9 @@ pc.defineParameter("edgeType", "Edge Filter hardware type",
 pc.defineParameter("serverType", "Backend Server hardware type",
                    portal.ParameterType.NODETYPE, "",
                    longDescription="Hardware type for protected backend server.")
+pc.defineParameter("numClients", "Number of benign client nodes",
+                   portal.ParameterType.INTEGER, 6,
+                   longDescription="Number of benign client nodes (1 = original 4-node topology).")
 pc.defineParameter("clientType", "Benign Client hardware type",
                    portal.ParameterType.NODETYPE, "",
                    longDescription="Hardware type for benign traffic generator (wrk).")
@@ -60,7 +63,6 @@ def make_node(name, hw_type, ip, role):
     return iface
 
 
-iface_client   = make_node("client",   params.clientType,   "10.10.1.10", "client")
 iface_attacker = make_node("attacker", params.attackerType, "10.10.1.11", "attacker")
 iface_edge     = make_node("edge",     params.edgeType,     "10.10.1.2",  "edge")
 iface_server   = make_node("server",   params.serverType,   "10.10.1.3",  "server")
@@ -69,7 +71,9 @@ lan = request.LAN("dsr_lan")
 if params.linkSpeed > 0:
     lan.bandwidth = int(params.linkSpeed)
 lan.setNoBandwidthShaping()
-lan.addInterface(iface_client)
+lan.addInterface(make_node("client", params.clientType, "10.10.1.10", "client"))
+for i in range(2, int(params.numClients) + 1):
+    lan.addInterface(make_node("client%d" % i, params.clientType, "10.10.1.%d" % (10 + i), "client"))
 lan.addInterface(iface_attacker)
 lan.addInterface(iface_edge)
 lan.addInterface(iface_server)
